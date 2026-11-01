@@ -1,0 +1,127 @@
+# Evie's settings. Edit this file to personalize her; no code changes needed.
+# Type /reload in the chat to apply changes without restarting.
+
+assistant:
+  name: Evie
+  user_name: Jean
+  user_name_fr: Jean-Baptiste  # what she calls you in French; delete to use user_name
+  wake_words: [evie]     # add the spellings Whisper uses if she misses her name
+  # Mishearings that only count when you say a single short word. Run
+  # "python -m orion --calibrate" to teach her how she hears your own voice.
+  near_names: [evi, evy, evies, avie, avi, levy, levi]
+  language: auto         # auto = answer in the language Jean used, or force en / fr
+  main_language: en      # with auto: anything short or unclear gets this language
+  persona_file: persona.md
+
+llm:
+  provider: ollama
+  model: ornith-1.5:9b
+  host: http://127.0.0.1:11434
+  temperature: 0.3       # lower = more predictable, higher = more creative
+  context_tokens: 16384  # bigger remembers more per chat but uses more VRAM
+  keep_alive: 30m        # how long the model stays loaded after the last message
+  think: false           # true = slower, more careful answers
+  max_tool_rounds: 8     # safety limit on tool calls for one question
+
+files:
+  # Folders Evie may touch. Jean chose the whole computer, so this is the C: drive.
+  allowed_folders:
+    - C:/
+  max_read_chars: 16000  # characters per read; long documents are read in slices
+  max_list_entries: 200
+  index_hours: 6         # how often she rescans the drive; names and locations only
+
+tools:
+  enabled:
+    - read_document
+    - list_files
+    - find_file
+    - run_file           # always asks you first; programs need the keyboard
+    - open_app
+    - run_command        # always asks you first; remove this line to turn it off
+
+web:
+  read_results: true     # false = she only opens Chrome and sends nothing else online
+  home_city: Regina      # used when you ask for the weather without saying where
+  timeout_seconds: 6
+  news_feeds:            # any RSS feed, one per language
+    fr: https://ici.radio-canada.ca/rss/4159
+    en: https://feeds.bbci.co.uk/news/rss.xml
+
+ui:
+  enabled: true          # false = terminal only
+  open_window: true      # false = no window, but http://127.0.0.1:8770/orb.html?live=1 still works
+  style: orb             # orb = the blue and violet sphere, hud = pink rings
+  fullscreen: true       # false = small window, using the width and height below
+  captions: false        # true = show what you said and what she answers under the sphere
+  approval_box: false    # true = show on screen what she needs your OK for; false = she says it out loud
+  port: 8770
+  width: 420
+  height: 560
+  orb_hue: 0             # shifts the orb's colours: try 120 for green, 200 for orange-pink
+  orb_speed: 1.0         # below 1 is calmer, above 1 is livelier
+
+memory:
+  enabled: true          # false = she forgets everything when you close her
+  path: memory.sqlite    # stays on this computer; /wipe in the chat erases it
+  recent_messages: 20    # how much of your latest chats she has in mind
+
+system:
+  command_timeout_seconds: 60
+  max_output_chars: 4000
+  confirm_before_opening: false  # false = she just opens it; true = she asks first
+  app_aliases:           # what you say: the name in the Start menu
+    calculator: Calculatrice
+    notepad: Bloc-notes
+    calendar: Calendrier
+    clock: Horloge
+    terminal: Terminal
+    vs code: Visual Studio Code
+    vscode: Visual Studio Code
+    explorateur: File Explorer
+    explorateur de fichiers: File Explorer
+    explorer: File Explorer
+    paramètres: Settings
+    réglages: Settings
+    gestionnaire des tâches: Task Manager
+    panneau de configuration: Control Panel
+    du score: Discord    # how Whisper hears "Discord" in a French sentence
+    invite de commandes: Command Prompt
+    capture d'écran: Outil Capture d'écran
+  # Evie closes completely during a game and comes back after it. Steam, Epic, EA, Xbox,
+  # Riot, GOG, Ubisoft and exclusive full screen are found by themselves.
+  games: []              # any other game: a word in its path, like minecraft
+  not_games: []          # a word in the path of something wrongly taken for a game
+  websites:              # say "va sur youtube"; add your own, all open in Chrome
+    youtube: https://www.youtube.com
+    gmail: https://mail.google.com
+    github: https://github.com
+    google: https://www.google.com
+    netflix: https://www.netflix.com
+
+stt:
+  model: large-v3-turbo  # Whisper model; smaller ones (small, medium) use less VRAM
+  device: cuda           # cuda = GPU, cpu = slower but uses no VRAM
+  compute_type: int8_float16
+  languages: [en, fr]    # Evie only considers these, so short phrases aren't misheard
+
+voice:
+  push_to_talk_key: f9   # hold to talk; any key name, for example f8 or a letter
+  # auto hears through every mic at once and keeps the loudest, so a headset on the
+  # jack just works. Or name one mic (External Microphone MME for the jack, Microphone
+  # Array MME for the laptop), or use null for the Windows default.
+  input_device: auto
+  # Follows whatever Windows is using now, so a headset works as soon as it's plugged in.
+  output_device: Microsoft Sound Mapper - Output
+  end_silence_seconds: 0.8  # pause that means you've finished; raise it if she cuts you off
+  follow_up_seconds: 10     # after she answers, you can reply without saying her name
+  listen_when_locked: false  # false = she ignores voices while the PC is locked; timers still ring
+
+tts:
+  speed: 1.12            # 1.0 is normal; higher is livelier
+  max_spoken_chars: 500  # with captions on, she stops here and says the rest is on screen
+  voices:                # any Kokoro voice, or a blend like name:0.7+other:0.3
+    en: bf_emma:0.7+af_nicole:0.3
+    fr: ff_siwis:0.75+af_nicole:0.25
+  accents:               # en-gb is British, en-us is American
+    en: en-gb

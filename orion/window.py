@@ -1,0 +1,148 @@
+"""Hides and shows Evie's window, using Windows' own API through ctypes."""
+
+import ctypes
+import re
+from ctypes import wintypes
+from dataclasses import dataclass
+from pathlib import Path
+
+from .wake import normalize
+
+SW_MINIMIZE = 6
+SW_RESTORE = 9
+WM_CLOSE = 0x0010
+GW_OWNER = 4
+PROCESS_QUERY_LIMITED_INFORMATION = 0x1000
+CURRENT_SESSION = 0xFFFFFFFF
+SESSION_INFO_EX = 25
+SESSION_FLAGS_OFFSET = 16  # where WTSINFOEX keeps the locked flag
+SESSION_LOCKED = 0
+WINDOW_TITLE = "Evie"
+# The desktop itself is a window, and asking it to close opens the shutdown dialog.
+NEVER_CLOSE = {WINDOW_TITLE, "Program Manager"}
+# Chrome's window class. Her console window is also titled "Evie", so the title isn't enough.
+CHROME_CLASS = "Chrome_WidgetWin_1"
+
+_START = (
+    r"^\s*(?:(?:hey|ok|okay|dis)\s+)?(?:evie\s*[,:]?\s*)?"
+    r"(?:(?:please|s['’]il te pla[iî]t|peux-tu|tu peux|can you|could you)\s*,?\s*)?"
+)
+HIDE = re.compile(
+    _START + r"(?:cache[- ]toi|te cacher|disparais|r[ée]duis[- ]toi|montre(?:[- ]moi)? le bureau|"
+    r"hide(?: yourself)?|minimi[sz]e(?: yourself)?|show(?: me)? the desktop)\b\W*$",
+    re.IGNORECASE,
+)
+SHOW = re.compile(
+    _START + r"(?:reviens|revenir|montre[- ]toi|affiche[- ]toi|come back|show yourself)\b\W*$",
+    re.IGNORECASE,
+)
+
+
+def is_locked() -> bool:
+    """Windows' own record for this session. If it can't say, she keeps working."""
+    wts = ctypes.WinDLL("wtsapi32")
+    wts.WTSQuerySessionInformationW.argtypes = [
+        wintypes.HANDLE, wintypes.DWORD, ctypes.c_int,
+        ctypes.POINTER(ctypes.c_void_p), ctypes.POINTER(wintypes.DWORD),
+    ]
+    wts.WTSFreeMemory.argtypes = [ctypes.c_void_p]
+    info, size = ctypes.c_void_p(), wintypes.DWORD()
+    if not wts.WTSQuerySessionInformationW(
+        None, CURRENT_SESSION, SESSION_INFO_EX, ctypes.byref(info), ctypes.byref(size)
+    ):
+        return False
+    flags = ctypes.c_long.from_address(info.value + SESSION_FLAGS_OFFSET).value
+    wts.WTSFreeMemory(info)
+    return flags == SESSION_LOCKED
+
+
+def find_window() -> int | None:
+    user32 = ctypes.windll.user32
+    found: list[int] = []
+
+    @ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
+    def check(handle, _):
+        title = ctypes.create_unicode_buffer(64)
+        kind = ctypes.create_unicode_buffer(64)
+        user32.GetWindowTextW(handle, title, 64)
+        user32.GetClassNameW(handle, kind, 64)
+        if title.value == WINDOW_TITLE and kind.value == CHROME_CLASS and user32.IsWindowVisible(handle):
+            found.append(handle)
+            return False
+        return True
+
+    user32.EnumWindows(check, 0)
+    return found[0] if found else None
+
+
+def hide_window() -> None:
+    handle = find_window()
+    if handle:
+        ctypes.windll.user32.ShowWindow(handle, SW_MINIMIZE)
+
+
+def show_window() -> None:
+    handle = find_window()
+    if handle:
+        ctypes.windll.user32.ShowWindow(handle, SW_RESTORE)
+        ctypes.windll.user32.SetForegroundWindow(handle)
+
+
+@dataclass(frozen=True)
+class AppWindow:
+    handle: int
+    title: str
+    program: str
+
+
+def program_of(handle: int) -> str:
+    """The lowercase name of the program that owns a window, like "spotify"."""
+    process_id = wintypes.DWORD()
+    ctypes.windll.user32.GetWindowThreadProcessId(handle, ctypes.byref(process_id))
+    process = ctypes.windll.kernel32.OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, False, process_id)
+    if not process:
+        return ""
+    path = ctypes.create_unicode_buffer(1024)
+    size = wintypes.DWORD(len(path))
+    ctypes.windll.kernel32.QueryFullProcessImageNameW(process, 0, path, ctypes.byref(size))
+    ctypes.windll.kernel32.CloseHandle(process)
+    return Path(path.value).stem.lower()
+
+
+def app_windows() -> list[AppWindow]:
+    """Every main window on screen, apart from hers and the desktop."""
+    user32 = ctypes.windll.user32
+    user32.GetWindow.restype = wintypes.HWND
+    found: list[AppWindow] = []
+
+    @ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
+    def check(handle, _):
+        title = ctypes.create_unicode_buffer(256)
+        user32.GetWindowTextW(handle, title, 256)
+        owned = user32.GetWindow(handle, GW_OWNER)
+        if title.value and title.value not in NEVER_CLOSE and user32.IsWindowVisible(handle) and not owned:
+            found.append(AppWindow(handle, title.value, program_of(handle)))
+        return True
+
+    user32.EnumWindows(check, 0)
+    return found
+
+
+def find_windows(name: str) -> list[AppWindow]:
+    """By program first: Spotify's title is the song playing, not "Spotify"."""
+    wanted = normalize(name)
+    windows = app_windows()
+    return (
+        [window for window in windows if wanted in window.program]
+        or [window for window in windows if wanted in normalize(window.title)]
+    )
+
+
+def close_window(window: AppWindow) -> None:
+    """The same as clicking X, so an app with unsaved work can still ask about it."""
+    ctypes.windll.user32.PostMessageW(window.handle, WM_CLOSE, 0, 0)
+
+
+def is_open(window: AppWindow) -> bool:
+    user32 = ctypes.windll.user32
+    return bool(user32.IsWindow(window.handle) and user32.IsWindowVisible(window.handle))

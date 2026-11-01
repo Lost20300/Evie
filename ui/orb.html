@@ -1,0 +1,340 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Evie</title>
+<link rel="icon" href="/icon.png">
+<style>
+  html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
+  html.icon, html.icon body { background: transparent; }
+  html.icon canvas { border-radius: 50%; }
+  html.icon #captions, html.icon #controls { display: none; }
+  canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+  #controls {
+    position: fixed; left: 0; right: 0; bottom: 24px;
+    display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; padding: 0 16px;
+    font: 14px system-ui, sans-serif;
+  }
+  #controls button {
+    padding: 8px 16px; border-radius: 999px; cursor: pointer; color: #c9cfee;
+    background: rgba(255, 255, 255, .06); border: 1px solid rgba(255, 255, 255, .16);
+  }
+  #controls button.active { color: #fff; background: rgba(120, 110, 255, .35); border-color: #9d94ff; }
+  #captions {
+    position: fixed; left: 16px; right: 16px; bottom: 16px; max-height: 34vh; overflow: hidden;
+    font: 15px/1.45 system-ui, sans-serif; color: #e8eafc; text-align: center;
+  }
+  #heard { color: #9aa2d6; font-size: 13px; margin-bottom: 4px; }
+  #ok {
+    display: none; margin-bottom: 8px; padding: 8px 10px; border: 1px solid #ffb84d; border-radius: 8px;
+    background: rgba(255, 184, 77, .12); color: #ffd9a0; font: 12px/1.4 Consolas, monospace;
+    text-align: left; word-break: break-all;
+  }
+</style>
+</head>
+<body>
+<canvas id="orb"></canvas>
+<div id="captions"><div id="heard"></div><div id="ok"></div><div id="reply"></div></div>
+<div id="controls"></div>
+<script>
+// Evie's orb. Other code drives it with window.evie.setState("thinking")
+// and window.evie.setLevel(0..1). Add ?controls=0 to hide the demo buttons,
+// or ?live=1 to follow what the real Evie is doing.
+const params = new URLSearchParams(location.search);
+const liveMode = params.get("live") === "1";
+// ?icon=1 fills a small square, which is how scripts/make_icon.py draws her logo.
+const iconMode = params.get("icon") === "1";
+document.documentElement.classList.toggle("icon", iconMode);
+const ICON_SETTLE_FRAMES = 240;  // long enough for the colours and soft trails to build up
+let hueShift = 0;
+let showCaptions = true;
+let speedScale = 1;
+
+// What each state looks like. Transitions blend between these numbers,
+// so tweak them here to change Evie's personality.
+const STATES = {
+  idle:      { speed: 0.35, spread: 0.09, radius: 1.00, energy: 0.70, hue: 0,   sparkle: 0.6 },
+  listening: { speed: 0.55, spread: 0.06, radius: 1.12, energy: 1.00, hue: -30, sparkle: 0.9 },
+  thinking:  { speed: 1.80, spread: 0.20, radius: 0.90, energy: 1.05, hue: 40,  sparkle: 1.8 },
+  speaking:  { speed: 0.75, spread: 0.13, radius: 1.02, energy: 1.15, hue: 15,  sparkle: 1.1 },
+};
+
+// Each ribbon is a tilted ring with its own wobble and colour.
+const RIBBONS = [
+  { tilt: 1.15, rot: 0.2, spin:  0.26, lobes: 2, phase: 0.0, hue: 225 },
+  { tilt: 0.95, rot: 1.3, spin: -0.21, lobes: 3, phase: 1.7, hue: 248 },
+  { tilt: 1.25, rot: 2.4, spin:  0.17, lobes: 2, phase: 3.1, hue: 272 },
+  { tilt: 0.70, rot: 0.9, spin: -0.14, lobes: 3, phase: 4.4, hue: 235 },
+  { tilt: 1.05, rot: 3.6, spin:  0.31, lobes: 4, phase: 5.2, hue: 285 },
+  { tilt: 0.45, rot: 2.0, spin:  0.11, lobes: 2, phase: 2.3, hue: 212 },
+];
+const STRANDS = 9;      // thin lines per ribbon; together they read as silk
+const SEGMENTS = 110;   // points around each line
+const SPARKS = 70;
+
+const canvas = document.getElementById("orb");
+const ctx = canvas.getContext("2d");
+// Ribbons draw to a layer that fades instead of clearing, which leaves soft
+// trails. A quarter-size copy of it, stretched back up, is a cheap glow.
+const layer = document.createElement("canvas");
+const lctx = layer.getContext("2d");
+const glow = document.createElement("canvas");
+const gctx = glow.getContext("2d");
+
+let W, H, cx, cy, R, dpr;
+function resize() {
+  dpr = Math.min(window.devicePixelRatio || 1, 2);
+  W = canvas.width = layer.width = Math.round(innerWidth * dpr);
+  H = canvas.height = layer.height = Math.round(innerHeight * dpr);
+  glow.width = Math.ceil(W / 4);
+  glow.height = Math.ceil(H / 4);
+  cx = W / 2;
+  // With captions on, the orb sits higher to leave room for them.
+  cy = H * (liveMode && showCaptions ? 0.36 : 0.5);
+  R = Math.min(W, liveMode ? H * 0.72 : H) * (iconMode ? 0.4 : 0.27);
+}
+addEventListener("resize", resize);
+resize();
+
+const sparks = Array.from({ length: SPARKS }, () => ({
+  angle: Math.random() * Math.PI * 2,
+  height: Math.random() * 2 - 1,
+  dist: 0.25 + Math.random() * 0.4,
+  orbit: 0.15 + Math.random() * 0.5,
+  twinkle: Math.random() * Math.PI * 2,
+  size: 0.8 + Math.random() * 1.5,
+}));
+
+const live = { ...STATES.idle };
+let state = "idle";
+let level = 0;
+let externalLevel = null;
+let time = 0;
+let clock = 0;
+let last = performance.now();
+const calm = matchMedia("(prefers-reduced-motion: reduce)").matches ? 0.3 : 1;
+
+function targetLevel() {
+  if (externalLevel !== null) return externalLevel;
+  // Stand-ins for the demo page. The live window gets real audio levels.
+  if (state === "speaking") return Math.abs(Math.sin(clock * 8.5) * Math.sin(clock * 2.3));
+  if (state === "listening") return 0.35 + 0.35 * Math.sin(clock * 3.1) * Math.sin(clock * 1.3);
+  return 0;
+}
+
+function drawRibbon(r, r0) {
+  const tilt = r.tilt + 0.25 * Math.sin(time * 0.6 + r.phase);
+  const rot = r.rot + time * r.spin;
+  const squash = Math.cos(tilt), cosR = Math.cos(rot), sinR = Math.sin(rot);
+
+  // A conic gradient colours the line by angle: a bright head fading to nothing.
+  const gradient = lctx.createConicGradient(rot * 1.7 + r.phase, cx, cy);
+  const h = r.hue + live.hue + hueShift;
+  const tip = 18 + live.hue * 0.3 + hueShift;
+  const alpha = 0.24 * live.energy;
+  gradient.addColorStop(0.00, `hsla(${h}, 100%, 60%, 0)`);
+  gradient.addColorStop(0.30, `hsla(${h}, 100%, 60%, ${alpha})`);
+  gradient.addColorStop(0.62, `hsla(${h + 30}, 100%, 68%, ${alpha * 1.3})`);
+  gradient.addColorStop(0.86, `hsla(${tip}, 100%, 66%, ${alpha * 0.7})`);
+  gradient.addColorStop(1.00, `hsla(${tip}, 100%, 60%, 0)`);
+  lctx.strokeStyle = gradient;
+  lctx.lineWidth = 1.9 * dpr;
+
+  for (let s = 0; s < STRANDS; s++) {
+    const across = s / (STRANDS - 1) - 0.5;
+    lctx.beginPath();
+    for (let i = 0; i <= SEGMENTS; i++) {
+      const a = (i / SEGMENTS) * Math.PI * 2;
+      const wobble = live.spread * (
+        Math.sin(r.lobes * a + r.phase + time * 1.1) +
+        0.5 * Math.sin((r.lobes + 2) * a - r.phase * 2 - time * 0.7)
+      );
+      // The strands pinch and fan out along the ring, which makes the twist.
+      const twist = across * 0.16 * Math.sin(2 * a + r.phase + time * 0.8);
+      const voice = level * 0.1 * Math.sin(5 * a + clock * 5 + r.phase);
+      const rad = r0 * (1 + wobble + twist + voice);
+      const px = rad * Math.cos(a);
+      const py = rad * Math.sin(a) * squash;
+      const x = cx + px * cosR - py * sinR;
+      const y = cy + px * sinR + py * cosR;
+      i ? lctx.lineTo(x, y) : lctx.moveTo(x, y);
+    }
+    lctx.stroke();
+  }
+}
+
+function drawCrescent(r0) {
+  // The deep blue pool of light on the lower right of the orb.
+  const x = cx + r0 * 0.16, y = cy + r0 * 0.28;
+  const gradient = ctx.createRadialGradient(x, y, r0 * 0.55, x, y, r0 * 1.2);
+  const h = 222 + live.hue * 0.5 + hueShift;
+  gradient.addColorStop(0.0, `hsla(${h}, 100%, 50%, 0)`);
+  gradient.addColorStop(0.45, `hsla(${h}, 100%, 48%, ${0.32 * live.energy})`);
+  gradient.addColorStop(0.7, `hsla(${h + 25}, 100%, 50%, ${0.12 * live.energy})`);
+  gradient.addColorStop(1.0, `hsla(${h + 25}, 100%, 50%, 0)`);
+  ctx.fillStyle = gradient;
+  ctx.fillRect(0, 0, W, H);
+}
+
+function drawSparks(r0) {
+  for (const p of sparks) {
+    const a = p.angle + time * p.orbit;
+    const flat = Math.sqrt(1 - p.height * p.height);
+    const x = cx + Math.cos(a) * flat * p.dist * r0;
+    const y = cy + (p.height * 0.75 + Math.sin(a) * flat * 0.3) * p.dist * r0;
+    const shine = 0.5 + 0.5 * Math.sin(clock * 2.5 + p.twinkle);
+    const size = p.size * dpr;
+    ctx.fillStyle = `hsla(38, 100%, 74%, ${Math.min(1, shine * 0.8 * live.sparkle)})`;
+    ctx.fillRect(x - size / 2, y - size / 2, size, size);
+  }
+}
+
+function frame(now) {
+  const dt = Math.min((now - last) / 1000, 0.05);
+  last = now;
+  clock += dt;
+
+  // Ease towards the target state, so changing state never looks like a jump.
+  const ease = 1 - Math.exp(-dt * 4);
+  for (const key in live) live[key] += (STATES[state][key] - live[key]) * ease;
+  level += (targetLevel() - level) * (1 - Math.exp(-dt * 14));
+  time += dt * live.speed * calm * speedScale;
+
+  const breath = 1 + 0.015 * Math.sin(clock * 1.2);
+  const r0 = R * live.radius * breath * (1 + level * 0.07);
+
+  lctx.globalCompositeOperation = "destination-out";
+  lctx.fillStyle = "rgba(0, 0, 0, 0.42)";
+  lctx.fillRect(0, 0, W, H);
+  lctx.globalCompositeOperation = "lighter";
+  for (const ribbon of RIBBONS) drawRibbon(ribbon, r0);
+
+  gctx.globalCompositeOperation = "copy";
+  gctx.filter = `blur(${7 * dpr}px)`;
+  gctx.drawImage(layer, 0, 0, glow.width, glow.height);
+
+  ctx.globalCompositeOperation = "source-over";
+  ctx.fillStyle = "#000";
+  ctx.fillRect(0, 0, W, H);
+  ctx.globalCompositeOperation = "lighter";
+  drawCrescent(r0);
+  ctx.drawImage(glow, 0, 0, W, H);
+  ctx.drawImage(glow, 0, 0, W, H);
+  ctx.drawImage(layer, 0, 0);
+  drawSparks(r0);
+
+  if (!iconMode) requestAnimationFrame(frame);
+}
+
+function exportIcons() {
+  // Round cut-outs of this frame, left in the page for scripts/make_icon.py to read.
+  const icons = {};
+  for (const size of params.get("sizes").split(",").map(Number)) {
+    const out = document.createElement("canvas");
+    out.width = out.height = size;
+    const octx = out.getContext("2d");
+    octx.imageSmoothingQuality = "high";
+    octx.beginPath();
+    octx.arc(size / 2, size / 2, size / 2, 0, Math.PI * 2);
+    octx.clip();
+    octx.drawImage(canvas, 0, 0, W, H, 0, 0, size, size);
+    icons[size] = out.toDataURL("image/png");
+  }
+  document.body.dataset.icons = JSON.stringify(icons);
+}
+
+const controls = document.getElementById("controls");
+const buttons = {};
+
+window.evie = {
+  setState(next) {
+    if (!STATES[next]) return;
+    state = next;
+    document.body.dataset.state = next;
+    for (const name in buttons) buttons[name].classList.toggle("active", name === next);
+  },
+  // Pass 0..1 from real audio, or null to return to the built-in stand-in.
+  setLevel(value) { externalLevel = value; },
+};
+
+function connectToEvie() {
+  const heard = document.getElementById("heard");
+  const reply = document.getElementById("reply");
+  const ok = document.getElementById("ok");
+  const captions = document.getElementById("captions");
+  let fade;
+  window.evie.setLevel(0);
+  document.body.style.cursor = "none";
+
+  // The way out: Esc always gets you back to your desktop.
+  addEventListener("keydown", (event) => {
+    if (event.key === "Escape") fetch("/hide");
+  });
+
+  // textContent only: replies can quote documents, so they must never run as HTML.
+  const events = new EventSource("/events");
+  events.onmessage = (message) => {
+    const event = JSON.parse(message.data);
+    if (event.kind === "hello") {
+      hueShift = event.hue;
+      speedScale = event.speed;
+      showCaptions = event.captions;
+      resize();
+      window.evie.setState(event.state);
+    } else if (event.kind === "state") {
+      window.evie.setState(event.state);
+      if (event.state === "idle") {
+        ok.style.display = "none";
+        // Full screen, old captions would otherwise stay up for hours.
+        fade = setTimeout(() => { heard.textContent = ""; reply.textContent = ""; }, 12000);
+      }
+    } else if (event.kind === "level") {
+      window.evie.setLevel(event.level);
+    } else if (event.kind === "heard") {
+      clearTimeout(fade);
+      heard.textContent = event.text;
+      reply.textContent = "";
+      ok.style.display = "none";
+    } else if (event.kind === "reply") {
+      reply.textContent += event.text;
+      captions.scrollTop = captions.scrollHeight;
+    } else if (event.kind === "ok") {
+      ok.textContent = event.text;
+      ok.style.display = "block";
+      captions.scrollTop = 0;
+    }
+  };
+}
+
+if (liveMode) {
+  controls.remove();
+  connectToEvie();
+} else if (params.get("controls") === "0") {
+  controls.remove();
+} else {
+  Object.keys(STATES).forEach((name, index) => {
+    const button = document.createElement("button");
+    button.textContent = `${index + 1}. ${name[0].toUpperCase()}${name.slice(1)}`;
+    button.onclick = () => window.evie.setState(name);
+    controls.append(button);
+    buttons[name] = button;
+  });
+  addEventListener("keydown", (event) => {
+    const name = Object.keys(STATES)[Number(event.key) - 1];
+    if (name) window.evie.setState(name);
+  });
+}
+
+if (iconMode) {
+  // Hidden pages get no animation frames, so the icon draws its frames directly.
+  window.evie.setState("speaking");
+  for (let i = 0; i < ICON_SETTLE_FRAMES; i++) frame(last + 16);
+  exportIcons();
+} else {
+  window.evie.setState("idle");
+  requestAnimationFrame(frame);
+}
+</script>
+</body>
+</html>

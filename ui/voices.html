@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Evie Voices</title>
+<style>
+  :root { color-scheme: dark; }
+  body { margin: 0; background: #05060f; color: #e8eafc; font: 16px/1.5 system-ui, sans-serif; }
+  main { max-width: 860px; margin: 0 auto; padding: 32px 16px 48px; }
+  h1 { font-size: 24px; font-weight: 600; margin: 0 0 4px; }
+  .intro { color: #a3a9cf; margin: 0 0 24px; }
+  .group { font-size: 18px; font-weight: 600; margin: 28px 0 12px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 16px; }
+  .voice { background: #10122a; border: 1px solid #2a2d57; border-radius: 12px; padding: 16px; }
+  .voice h2 { font-size: 17px; font-weight: 600; margin: 0; }
+  .voice p { color: #a3a9cf; font-size: 14px; margin: 4px 0 12px; }
+  label { display: block; font-size: 13px; color: #c9cfee; margin-top: 8px; }
+  audio { width: 100%; height: 36px; display: block; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Choose Evie's voice</h1>
+  <p class="intro">Pick one English voice and one French voice, for example "Nova and Warm". Her current voice is Heart in English and Normal in French.</p>
+  <h2 class="group">Crisp, quick and slightly husky</h2>
+  <div class="grid">
+    <section class="voice"><h2>British husky</h2><p>Emma with some Nicole</p><audio controls preload="metadata" src="voices/x_british_husky.wav"></audio></section>
+    <section class="voice"><h2>British crisp</h2><p>Emma, a little faster</p><audio controls preload="metadata" src="voices/x_british_crisp.wav"></audio></section>
+    <section class="voice"><h2>British smooth</h2><p>Isabella with Emma</p><audio controls preload="metadata" src="voices/x_british_smooth.wav"></audio></section>
+    <section class="voice"><h2>British breathy</h2><p>Isabella with Sky</p><audio controls preload="metadata" src="voices/x_british_breathy.wav"></audio></section>
+    <section class="voice"><h2>American crisp</h2><p>Nova with Sarah</p><audio controls preload="metadata" src="voices/x_american_crisp.wav"></audio></section>
+    <section class="voice"><h2>American husky</h2><p>Nova with Nicole</p><audio controls preload="metadata" src="voices/x_american_husky.wav"></audio></section>
+    <section class="voice"><h2>French crisp</h2><p>Siwis with Emma</p><audio controls preload="metadata" src="voices/x_french_crisp.wav"></audio></section>
+    <section class="voice"><h2>French husky</h2><p>Siwis with Nicole</p><audio controls preload="metadata" src="voices/x_french_husky.wav"></audio></section>
+  </div>
+  <h2 class="group">New English voices</h2>
+  <div class="grid">
+    <section class="voice"><h2>Sky</h2><p>American</p><audio controls preload="metadata" src="voices/en_sky.wav"></audio></section>
+    <section class="voice"><h2>Nova</h2><p>American</p><audio controls preload="metadata" src="voices/en_nova.wav"></audio></section>
+    <section class="voice"><h2>Aoede</h2><p>American</p><audio controls preload="metadata" src="voices/en_aoede.wav"></audio></section>
+    <section class="voice"><h2>Kore</h2><p>American</p><audio controls preload="metadata" src="voices/en_kore.wav"></audio></section>
+    <section class="voice"><h2>Jessica</h2><p>American</p><audio controls preload="metadata" src="voices/en_jessica.wav"></audio></section>
+    <section class="voice"><h2>River</h2><p>American</p><audio controls preload="metadata" src="voices/en_river.wav"></audio></section>
+    <section class="voice"><h2>Emma</h2><p>British</p><audio controls preload="metadata" src="voices/en_emma.wav"></audio></section>
+    <section class="voice"><h2>Isabella</h2><p>British</p><audio controls preload="metadata" src="voices/en_isabella.wav"></audio></section>
+  </div>
+  <h2 class="group">New French voices</h2>
+  <div class="grid">
+    <section class="voice"><h2>Normal</h2><p>Her current French voice</p><audio controls preload="metadata" src="voices/fr_normal.wav"></audio></section>
+    <section class="voice"><h2>Slower</h2><p>Same voice, calmer pace</p><audio controls preload="metadata" src="voices/fr_slow.wav"></audio></section>
+    <section class="voice"><h2>Faster</h2><p>Same voice, livelier pace</p><audio controls preload="metadata" src="voices/fr_fast.wav"></audio></section>
+    <section class="voice"><h2>Warm</h2><p>Blended with Heart</p><audio controls preload="metadata" src="voices/fr_warm.wav"></audio></section>
+    <section class="voice"><h2>Bright</h2><p>Blended with Bella</p><audio controls preload="metadata" src="voices/fr_bright.wav"></audio></section>
+    <section class="voice"><h2>Soft</h2><p>Blended with Nicole</p><audio controls preload="metadata" src="voices/fr_soft.wav"></audio></section>
+  </div>
+  <h2 class="group">Friendly and casual</h2>
+  <div class="grid">
+    <section class="voice">
+      <h2>K. Upbeat friend</h2>
+      <p>Kokoro Puck, with Piper Tom in French.</p>
+      <label>English<audio controls preload="metadata" src="voices/k_en.wav"></audio></label>
+      <label>French<audio controls preload="metadata" src="voices/k_fr.wav"></audio></label>
+    </section>
+    <section class="voice">
+      <h2>L. Relaxed friend</h2>
+      <p>Kokoro Liam, with Piper Tom in French.</p>
+      <label>English<audio controls preload="metadata" src="voices/l_en.wav"></audio></label>
+      <label>French<audio controls preload="metadata" src="voices/l_fr.wav"></audio></label>
+    </section>
+    <section class="voice">
+      <h2>M. Evie's own friendly blend</h2>
+      <p>A mix of Kokoro Puck and Michael unique to Evie, with Piper Tom in French.</p>
+      <label>English<audio controls preload="metadata" src="voices/m_en.wav"></audio></label>
+      <label>French<audio controls preload="metadata" src="voices/m_fr.wav"></audio></label>
+    </section>
+    <section class="voice">
+      <h2>N. Warm female friend</h2>
+      <p>Kokoro Heart at a livelier pace, with Kokoro Siwis in French.</p>
+      <label>English<audio controls preload="metadata" src="voices/n_en.wav"></audio></label>
+      <label>French<audio controls preload="metadata" src="voices/n_fr.wav"></audio></label>
+    </section>
+  </div>
+  <h2 class="group">Earlier options</h2>
+  <div class="grid">
+    <section class="voice">
+      <h2>A. British gentleman</h2>
+      <p>Kokoro George, with Piper Tom in French.</p>
+      <label>English<audio controls preload="metadata" src="voices/a_en.wav"></audio></label>
+      <label>French<audio controls preload="metadata" src="voices/a_fr.wav"></audio></label>
+    </section>
+    <section class="voice">
+      <h2>B. American guide</h2>
+      <p>Kokoro Michael, with Piper Gilles in French.</p>
+      <label>English<audio controls preload="metadata" src="voices/b_en.wav"></audio></label>
+      <label>French<audio controls preload="metadata" src="voices/b_fr.wav"></audio></label>
+    </section>
+    <section class="voice">
+      <h2>C. American, lower tone</h2>
+      <p>Kokoro Onyx, with Piper Tom in French.</p>
+      <label>English<audio controls preload="metadata" src="voices/c_en.wav"></audio></label>
+      <label>French<audio controls preload="metadata" src="voices/c_fr.wav"></audio></label>
+    </section>
+    <section class="voice">
+      <h2>D. One voice, both languages</h2>
+      <p>Kokoro George throughout. Stays the same person, but his French will have an English accent.</p>
+      <label>English<audio controls preload="metadata" src="voices/d_en.wav"></audio></label>
+      <label>French<audio controls preload="metadata" src="voices/d_fr.wav"></audio></label>
+    </section>
+    <section class="voice">
+      <h2>E. Female voice</h2>
+      <p>Kokoro Heart, with Kokoro Siwis in French. Both come from one engine.</p>
+      <label>English<audio controls preload="metadata" src="voices/e_en.wav"></audio></label>
+      <label>French<audio controls preload="metadata" src="voices/e_fr.wav"></audio></label>
+    </section>
+    <section class="voice">
+      <h2>F. Fastest</h2>
+      <p>Piper Alan, with Piper Tom in French. Starts talking soonest, likely a little less natural.</p>
+      <label>English<audio controls preload="metadata" src="voices/f_en.wav"></audio></label>
+      <label>French<audio controls preload="metadata" src="voices/f_fr.wav"></audio></label>
+    </section>
+    <section class="voice">
+      <h2>G. Calm and warm</h2>
+      <p>Kokoro Heart, slowed slightly, with Kokoro Siwis in French.</p>
+      <label>English<audio controls preload="metadata" src="voices/g_en.wav"></audio></label>
+      <label>French<audio controls preload="metadata" src="voices/g_fr.wav"></audio></label>
+    </section>
+    <section class="voice">
+      <h2>H. Smooth and bright</h2>
+      <p>Kokoro Bella, slowed slightly, with Kokoro Siwis in French.</p>
+      <label>English<audio controls preload="metadata" src="voices/h_en.wav"></audio></label>
+      <label>French<audio controls preload="metadata" src="voices/h_fr.wav"></audio></label>
+    </section>
+    <section class="voice">
+      <h2>I. Soft and close</h2>
+      <p>Kokoro Nicole, a quieter style, with Kokoro Siwis in French.</p>
+      <label>English<audio controls preload="metadata" src="voices/i_en.wav"></audio></label>
+      <label>French<audio controls preload="metadata" src="voices/i_fr.wav"></audio></label>
+    </section>
+    <section class="voice">
+      <h2>J. Evie's own blend</h2>
+      <p>A mix of Kokoro Heart and Sarah that is unique to Evie, with Kokoro Siwis in French.</p>
+      <label>English<audio controls preload="metadata" src="voices/j_en.wav"></audio></label>
+      <label>French<audio controls preload="metadata" src="voices/j_fr.wav"></audio></label>
+    </section>
+  </div>
+</main>
+</body>
+</html>

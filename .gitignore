@@ -1,0 +1,18 @@
+.venv/
+__pycache__/
+.pytest_cache/
+.env
+models/
+.window/
+.window-chrome/
+
+# Private to this PC: what she remembers, what she heard, and every file name on it.
+*.sqlite
+*.sqlite.new
+*.sqlite-journal
+heard_names.txt
+timers.json
+evie.log
+
+# Generated voice samples from when Jean was choosing her voice.
+ui/voices/
