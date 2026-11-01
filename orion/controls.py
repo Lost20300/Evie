@@ -66,6 +66,8 @@ NEXT_TRACK = _command(
     rf"{_MOVE}(?:{_TRACK}\s+)?suivante?|(?:skip|next)(?:\s+(?:the\s+|this\s+)?{_TRACK_EN})?|"
     rf"(?:play\s+)?the\s+next\s+{_TRACK_EN}|passe\s+(?:[çc]a|cette\s+{_TRACK})"
 )
+# Said while she has it paused to listen, these mean it should keep going.
+WANTS_PLAYING = re.compile(r"\b(?:reprends?|relance|remets?|resume|unpause|play|joue|lance)\b", re.IGNORECASE)
 PREVIOUS_TRACK = _command(
     rf"{_MOVE}(?:{_TRACK}\s+)?pr[ée]c[ée]dente?|previous(?:\s+{_TRACK_EN})?|"
     rf"(?:play\s+)?the\s+(?:previous|last)\s+{_TRACK_EN}|(?:go\s+)?back\s+(?:a|one)\s+{_TRACK_EN}|"
@@ -157,6 +159,7 @@ class Controls:
     def __init__(self, approve: Callable[[Confirmation], bool], aliases: dict[str, str] | None = None):
         self.approve = approve
         self.aliases = {normalize(said): name for said, name in (aliases or {}).items()}
+        self.held = None  # set in voice mode, where she pauses the music to listen
 
     def handle(self, text: str, language: str) -> str | None:
         """Acts if this is a control request, and returns what she says. An empty reply means refused."""
@@ -178,7 +181,13 @@ class Controls:
             (PLAY_PAUSE, "media_play_pause"), (NEXT_TRACK, "media_next"), (PREVIOUS_TRACK, "media_previous"),
         ):
             if pattern.match(text):
-                press_media_key(key)
+                if key == "media_play_pause" and self.held and self.held.holding:
+                    # She already paused it to hear him, and this key is a toggle:
+                    # pressing it now would start the music he just asked her to stop.
+                    if not WANTS_PLAYING.search(text):
+                        self.held.forget()
+                else:
+                    press_media_key(key)
                 return MEDIA_REPLIES[key][language]
         if LOCK.match(text):
             lock_computer()

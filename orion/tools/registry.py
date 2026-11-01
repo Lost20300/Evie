@@ -52,6 +52,8 @@ class Tool:
     # Set on tools that need Jean's approval: builds the question to ask him, or
     # returns None when there is nothing to ask about.
     confirmation: Callable[[Any], Confirmation | None] | None = None
+    # Says if this tool knows a name, without doing anything.
+    recognizes: Callable[[str], bool] | None = None
 
     def schema(self) -> dict[str, Any]:
         # The Pydantic model is the single source of truth: it generates the
@@ -83,6 +85,10 @@ class ToolRegistry:
 
     def has(self, name: str) -> bool:
         return name in self._tools
+
+    def recognizes(self, tool: str, name: str) -> bool:
+        check = self._tools[tool].recognizes if tool in self._tools else None
+        return bool(check and check(name))
 
     def approve(self, action: Confirmation) -> bool:
         """Asks Jean. One no covers the whole request, or the LLM simply tries something else.

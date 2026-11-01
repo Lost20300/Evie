@@ -17,6 +17,7 @@ FRENCH_WORDS = {
     "verrouille", "ferme", "quitte", "dictée", "musique",
     "oui", "ouais", "non", "merci", "bonne", "nuit", "pas", "mais", "avec", "pourquoi", "quand", "très",
     "moi", "aussi", "peux", "veux", "fais", "dis", "suis",
+    "va", "dormir", "coucher", "reposer", "partir", "éteins", "endors",
 }
 
 

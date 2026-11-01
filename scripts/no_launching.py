@@ -6,7 +6,9 @@ test would otherwise open real windows.
 
 import os
 
+from orion import music
 from orion.tools import system
 
 os.startfile = lambda path: None
 system.launch = lambda app_id: None
+music.start = lambda found, wait_seconds: True

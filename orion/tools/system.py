@@ -257,6 +257,14 @@ def build_system_tools(config: SystemConfig) -> list[Tool]:
             name = find_app(requested, list(apps), config.app_aliases)
         return name
 
+    def is_installed(name: str) -> bool:
+        """Whole words from the start of its name, so a song called "Rain" can't start Rainbow Six."""
+        if not apps:
+            scan()
+        wanted = re.escape(normalize(name).strip())
+        known = [*apps, *config.app_aliases, *config.games]
+        return any(re.match(rf"{wanted}(?!\w)", normalize(app)) for app in known)
+
     def confirm_open(args: OpenAppArgs) -> Confirmation | None:
         if not config.confirm_before_opening:
             return None
@@ -288,7 +296,7 @@ def build_system_tools(config: SystemConfig) -> list[Tool]:
         return Confirmation(args.command, HIGH_RISK.search(args.command) is not None)
 
     return [
-        Tool("open_app", "Open an app installed on this computer.", OpenAppArgs, open_app, confirm_open),
+        Tool("open_app", "Open an app installed on this computer.", OpenAppArgs, open_app, confirm_open, is_installed),
         Tool(
             "run_command",
             "Run a Windows PowerShell command, for tasks no other tool can do, like deleting or "

@@ -48,6 +48,14 @@ web:
     fr: https://ici.radio-canada.ca/rss/4159
     en: https://feeds.bbci.co.uk/news/rss.xml
 
+music:
+  enabled: true          # true = "play ..." starts songs in the Apple Music app
+  country: ca            # the two letters of your Apple Music store
+  timeout_seconds: 6     # how long she waits for Apple's search
+  wait_seconds: 15       # how long she gives the app to show the song, for when it has to open first
+  pause_while_talking: true  # true = music and videos pause while she talks with you, in any app
+  resume_after_seconds: 1    # how soon they come back once she's finished
+
 ui:
   enabled: true          # false = terminal only
   open_window: true      # false = no window, but http://127.0.0.1:8770/orb.html?live=1 still works

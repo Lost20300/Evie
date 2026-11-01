@@ -175,6 +175,17 @@ class Interface:
         show_window()
         self.corner.hide()
 
+    def sleep(self) -> None:
+        """Her window goes completely, taskbar included, but she keeps running and listening.
+
+        Minimizing would leave her in the taskbar. "Reviens" or starting her opens it again.
+        """
+        close_own_window()
+        self.window = None
+        self.kept_window = False
+        if self.current_state != "idle":
+            self.corner.show()  # she still has to say goodbye
+
     def called(self) -> None:
         """He can see she heard him from any app. Her big sphere already shows it."""
         if not is_in_front():

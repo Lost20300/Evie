@@ -209,6 +209,7 @@ def main_test() -> None:
         config = real_load()
         config.ui.port = 0
         config.ui.open_window = False
+        config.music.pause_while_talking = False
         config.memory.path = str(Path(folder) / "memory.sqlite")
         return config
 

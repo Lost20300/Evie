@@ -217,6 +217,40 @@ def test_a_test_interface_never_closes_the_real_window(ui, monkeypatch):
     assert closed == []
 
 
+def test_sleeping_closes_her_window_so_the_taskbar_empties(ui, monkeypatch):
+    closed = []
+    monkeypatch.setattr("orion.ui.close_own_window", lambda: closed.append(True))
+    ui.kept_window = True
+    ui.sleep()
+    assert closed == [True] and ui.window is None and ui.kept_window is False
+
+
+def test_she_keeps_listening_while_asleep(ui, monkeypatch):
+    monkeypatch.setattr("orion.ui.close_own_window", lambda: None)
+    ui.sleep()
+    assert ui.server is not None and get(ui, "/orb.html").status == 200
+
+
+def test_the_corner_sphere_stays_for_her_goodbye(ui, monkeypatch):
+    calls = []
+    monkeypatch.setattr("orion.ui.close_own_window", lambda: None)
+    monkeypatch.setattr(ui.corner, "show", lambda: calls.append(True))
+    ui.state("thinking")
+    ui.sleep()
+    assert calls == [True]
+
+
+def test_she_can_be_woken_with_her_window_after_sleeping(ui, monkeypatch):
+    opened = []
+    monkeypatch.setattr("orion.ui.close_own_window", lambda: None)
+    monkeypatch.setattr("orion.ui.find_window", lambda: None)
+    monkeypatch.setattr("orion.ui.show_window", lambda: None)
+    monkeypatch.setattr("orion.ui.subprocess.Popen", opened.append)
+    ui.sleep()
+    ui.show()
+    assert len(opened) == 1
+
+
 def test_she_can_be_called_back_after_a_game_with_no_window(ui, monkeypatch):
     opened = []
     monkeypatch.setattr("orion.ui.find_window", lambda: None)

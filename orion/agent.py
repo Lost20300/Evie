@@ -9,7 +9,7 @@ from .llm import LLM, LLMReply, OnText
 from .memory import MAX_LINE_CHARS, mentions, parse_forget, parse_remember
 from .tools import Confirmation, ToolRegistry
 from .tools.system import GAME_NOTE, parse_open, split_apps
-from .window import HIDE, SHOW
+from .window import HIDE, SHOW, wants_sleep
 
 OnTool = Callable[[str, dict[str, Any]], None]
 
@@ -46,7 +46,10 @@ GAME_REPLIES = {"en": "It's starting. Have a good game!", "fr": "C'est lancé. B
 NOT_FOUND_REPLIES = {"en": "I couldn't find {}.", "fr": "Je n'ai pas trouvé {}."}
 HIDDEN_REPLIES = {"en": "I'm still listening.", "fr": "Je t'écoute toujours."}
 SHOWN_REPLIES = {"en": "I'm back.", "fr": "Me revoilà."}
+SLEEP_REPLIES = {"en": "Okay. Just say my name when you need me.", "fr": "D'accord. Dis mon nom si tu as besoin de moi."}
 WEB_REPLY_LOG = "(answered from the web)"
+# Song titles come from outside, so she says them but they aren't kept.
+MUSIC_LOG = "Started the music the user asked for."
 GAVE_UP_MESSAGE = (
     "I could not finish this within the tool limit. Try a narrower request.\n"
     "Je n'ai pas pu terminer dans la limite d'outils. Essaie une demande plus précise."
@@ -68,6 +71,7 @@ class Agent:
         screen: Any = None,
         controls: Any = None,
         main_language: str = "en",
+        music: Any = None,
     ):
         self.llm = llm
         self.tools = tools
@@ -80,11 +84,14 @@ class Agent:
         self.browser = browser
         self.screen = screen
         self.controls = controls
+        self.music = music
         # Set only where they can work: a timer needs a voice to ring, dictation needs the mic.
         self.timers: Any = None
         self.dictation: Any = None
+        self.on_music_started: Callable[[], None] | None = None
         self.outside = False
         self.fixed_reply: str | None = None
+        self.kept_reply: str | None = None
         self.not_found: str | None = None
         self.forgotten: str | None = None
         self.main_language = main_language
@@ -106,7 +113,7 @@ class Agent:
             # line would otherwise reach later turns, where she has tools.
             self.messages[-2]["content"] = text
         if self.memory:
-            self.memory.log_exchange(text, WEB_REPLY_LOG if self.outside else reply)
+            self.memory.log_exchange(text, WEB_REPLY_LOG if self.outside else self.kept_reply or reply)
             if self.forgotten:
                 # Her reply may have repeated what she was told to forget.
                 self.memory.scrub(self.forgotten)
@@ -117,13 +124,15 @@ class Agent:
         self.tools.new_request(text)
         self.outside = False
         self.fixed_reply = None
+        self.kept_reply = None
         # A short or unclear message gets her main language, even in the middle of a French chat.
         self.language = guess_language(text, self.main_language)
         notes = self._memory_notes(text, on_tool) if self.memory else []
         memory_acted = any(note.startswith(("[Saved", "[Forgotten")) for note in notes)
         self.not_found = None
         opened = (
-            self._screen_command(text) or self._quick_action(text, on_tool) or self._direct_action(text, on_tool)
+            self._screen_command(text) or self._quick_action(text, on_tool)
+            or self._play_music(text, on_tool) or self._direct_action(text, on_tool)
         )
         if opened:
             notes.append(f"[{opened}]")
@@ -203,7 +212,10 @@ class Agent:
         """"Cache-toi" and "reviens" need no model, so they always work and work at once."""
         if not self.screen:
             return None
-        if HIDE.match(text):
+        if wants_sleep(text):
+            self.screen.sleep()
+            self.fixed_reply = SLEEP_REPLIES[self.language]
+        elif HIDE.match(text):
             self.screen.hide()
             self.fixed_reply = HIDDEN_REPLIES[self.language]
         elif SHOW.match(text):
@@ -224,6 +236,22 @@ class Agent:
             self.fixed_reply = reply
             return reply
         return None
+
+    def _play_music(self, text: str, on_tool: OnTool | None) -> str | None:
+        request = self.music.request(text) if self.music else None
+        # "Play Minecraft" is a game.
+        if request is None or self.tools.recognizes("open_app", request.what):
+            return None
+        reply = self.music.play(request, self.language)
+        if reply is None:
+            return None
+        if self.on_music_started:
+            self.on_music_started()
+        if on_tool:
+            on_tool("music", {"request": text})
+        self.fixed_reply = reply
+        self.kept_reply = MUSIC_LOG
+        return MUSIC_LOG
 
     def _direct_action(self, text: str, on_tool: OnTool | None) -> str | None:
         """Web requests and apps run in code, so the LLM can only confirm what happened."""
@@ -326,7 +354,7 @@ class Agent:
     def _say(self, reply: str, on_text: OnText | None) -> str:
         if on_text:
             on_text(reply)
-        self.messages.append({"role": "assistant", "content": reply})
+        self.messages.append({"role": "assistant", "content": self.kept_reply or reply})
         return reply
 
     def _final_answer(self, on_text: OnText | None) -> str:

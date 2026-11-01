@@ -1,10 +1,10 @@
 """Loads config.yaml and persona.md, the two files Jean edits to personalize Evie."""
 
 from pathlib import Path
-from typing import Any, Literal
+from typing import Annotated, Any, Literal
 
 import yaml
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, StringConstraints
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 
@@ -74,6 +74,15 @@ class WebConfig(Section):
     }
 
 
+class MusicConfig(Section):
+    enabled: bool = True
+    country: Annotated[str, StringConstraints(pattern=r"^[a-z]{2}$")] = "ca"
+    timeout_seconds: float = 6.0
+    wait_seconds: float = 15.0
+    pause_while_talking: bool = True
+    resume_after_seconds: float = 1.0
+
+
 class MemoryConfig(Section):
     enabled: bool = True
     path: str = "memory.sqlite"
@@ -121,6 +130,7 @@ class Config(Section):
     system: SystemConfig = SystemConfig()
     memory: MemoryConfig = MemoryConfig()
     web: WebConfig = WebConfig()
+    music: MusicConfig = MusicConfig()
     ui: UIConfig = UIConfig()
     stt: STTConfig = STTConfig()
     voice: VoiceConfig = VoiceConfig()

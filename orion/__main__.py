@@ -24,6 +24,7 @@ from .game import GAME_EXIT_CODE, GameWatch
 from .language import guess_language
 from .llm import create_llm
 from .memory import Memory
+from .music import Music
 from .tools import build_registry
 from .web import Browser
 
@@ -50,6 +51,7 @@ def build_agent() -> tuple[Agent, str]:
         Browser(config.system.websites, config.web),
         controls=Controls(tools.approve, config.system.app_aliases),
         main_language=config.assistant.main_language,
+        music=Music(config.music),
     )
     return agent, config.assistant.name
 
@@ -216,6 +218,7 @@ def listen(agent: Agent, name: str, config: Config, ui) -> None:
     from pynput import keyboard
 
     from .dictation import Dictation
+    from .media import MusicHold
     from .mic import SAMPLE_RATE, MicStream
     from .stop_word import StopListener
     from .stt import Transcriber
@@ -238,6 +241,7 @@ def listen(agent: Agent, name: str, config: Config, ui) -> None:
         config.assistant.near_names + read_heard_names(),
     )
     mic = MicStream(config.voice.input_device)
+    held = MusicHold(config.music.pause_while_talking, config.music.resume_after_seconds)
 
     stop_key = parse_key(config.voice.push_to_talk_key)
 
@@ -270,6 +274,7 @@ def listen(agent: Agent, name: str, config: Config, ui) -> None:
         mic.muted = True
         ui.state("thinking")  # her voice takes a moment, and the corner sphere leaves when she's idle
         ui.called()
+        held.hold()
         with StopListener(mic, transcriber, speaker.stop):
             for text, language in lines:
                 speak(name, text, language, speaker, ui)
@@ -277,10 +282,12 @@ def listen(agent: Agent, name: str, config: Config, ui) -> None:
         speech_probability.reset()
         detector.reset()
         attention.answered(time.monotonic())
+        held.finished(time.monotonic())
         mic.muted = False
 
     def close_for_game(game: str) -> None:
         print(f"{game} is running, so {name} is closing until it ends.", flush=True)
+        held.let_go()
         free_gpu = getattr(agent.llm, "game_started", None)
         if free_gpu:
             free_gpu()
@@ -295,6 +302,8 @@ def listen(agent: Agent, name: str, config: Config, ui) -> None:
     agent.screen = ui
     agent.timers = timers
     agent.dictation = dictation
+    agent.on_music_started = held.hold
+    agent.controls.held = held
     agent.tools.confirm = VoiceConfirmer(
         speaker, transcriber, listen_for_answer, ui.needs_ok if config.ui.approval_box else None
     )
@@ -316,6 +325,7 @@ def listen(agent: Agent, name: str, config: Config, ui) -> None:
                     game = None if dictation.active else games.game_started()
                     if game:
                         close_for_game(game)
+                    held.tick(time.monotonic(), dictation.active)
                     alerts = timers.ring()
                     if alerts:
                         say_with_mic_off(*alerts)
@@ -346,11 +356,13 @@ def listen(agent: Agent, name: str, config: Config, ui) -> None:
                 if not transcript.text or not attention.hears(transcript.text, time.monotonic(), seconds):
                     continue
                 ui.called()
+                held.hold()
                 # The mic is off while she answers, so she can't hear herself.
                 mic.muted = True
                 print(f"You ({transcript.language}, {transcript.seconds:.1f}s): {transcript.text}")
                 language = guess_language(transcript.text, agent.main_language)
-                if attention.called(transcript.text, seconds):
+                just_her_name = attention.called(transcript.text, seconds)
+                if just_her_name:
                     # Just her name: answer at once, with no model, and wait for the rest.
                     ui.heard(transcript.text)
                     speaker.begin(language)
@@ -363,6 +375,8 @@ def listen(agent: Agent, name: str, config: Config, ui) -> None:
                 speech_probability.reset()
                 detector.reset()
                 attention.answered(time.monotonic())
+                # After just her name, the rest of the sentence is still to come.
+                held.finished(time.monotonic(), config.voice.follow_up_seconds if just_her_name else None)
                 mic.muted = False
         except KeyboardInterrupt:
             speaker.stop()

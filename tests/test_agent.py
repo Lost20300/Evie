@@ -5,7 +5,7 @@ from pydantic import BaseModel
 
 from orion.agent import (
     GAME_REPLIES, GAVE_UP_MESSAGE, HIDDEN_REPLIES, NOTHING_DONE_REPLIES, REFUSED_REPLIES,
-    SHOWN_REPLIES, Agent,
+    SHOWN_REPLIES, SLEEP_REPLIES, Agent,
 )
 from orion.config import language_notes, load_config
 from orion.llm import LLMReply, ToolCall
@@ -82,6 +82,65 @@ class FakeScreen:
 
     def show(self):
         self.calls.append("show")
+
+    def sleep(self):
+        self.calls.append("sleep")
+
+
+# The first five are his own words, from when she told him she couldn't.
+@pytest.mark.parametrize("said", [
+    "Can you shut down Evie?",
+    "Evie go to sleep, please.",
+    "No, thank you, just shut down",
+    "Don't lock the screen, you just go to sleep.",
+    "No Evie you can leave I don't need you",
+    "Evie, go to sleep.",
+    "Evie, good night.",
+    "Evie, you can go.",
+    "Evie, go away.",
+    "Evie, turn off.",
+    "Evie, va dormir.",
+    "Evie, va te coucher.",
+    "Evie, bonne nuit.",
+    "Evie, tu peux partir.",
+    "Evie, éteins-toi.",
+    "Evie, ferme-toi.",
+    "Evie, je n'ai pas besoin de toi.",
+])
+def test_she_goes_to_sleep_when_told(said):
+    screen = FakeScreen()
+    llm = FakeLLM([])
+    reply = Agent(llm, registry(), "system", screen=screen).ask(said)
+    assert screen.calls == ["sleep"] and reply in SLEEP_REPLIES.values() and llm.offered_tools == []
+
+
+@pytest.mark.parametrize("said", [
+    "Evie, shut down Chrome.",
+    "Evie, shut down the computer.",
+    "Evie, turn off the lights.",
+    "Evie, how do I go to sleep faster?",
+    "Evie, why can't I go to sleep?",
+    "Evie, what time should I go to bed?",
+    "Evie, comment aller dormir plus tôt ?",
+    "Evie, what's a good night?",
+    "Yesterday I was so tired after the exam that I really wanted to go to sleep",
+])
+def test_other_sentences_dont_send_her_to_sleep(said):
+    screen = FakeScreen()
+    Agent(FakeLLM([LLMReply(text="Sure.")]), registry(), "system", screen=screen).ask(said)
+    assert "sleep" not in screen.calls
+
+
+def test_she_answers_going_to_sleep_in_his_language():
+    screen = FakeScreen()
+    reply = Agent(FakeLLM([]), registry(), "system", screen=screen).ask("Evie, va dormir.")
+    assert reply == SLEEP_REPLIES["fr"]
+
+
+def test_going_to_sleep_needs_no_model():
+    llm = FakeLLM([])
+    Agent(llm, registry(), "system", screen=FakeScreen()).ask("Evie, go to sleep.")
+    assert llm.offered_tools == []
 
 
 def game_registry(opened):
