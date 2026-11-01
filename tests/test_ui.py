@@ -17,10 +17,12 @@ def ui():
     interface.stop()
 
 
-def get(ui, path, host=None):
+def get(ui, path, host=None, fetch_site=None):
     connection = http.client.HTTPConnection("127.0.0.1", ui.port, timeout=5)
     connection.putrequest("GET", path, skip_host=True)
     connection.putheader("Host", host or f"127.0.0.1:{ui.port}")
+    if fetch_site:
+        connection.putheader("Sec-Fetch-Site", fetch_site)
     connection.endheaders()
     return connection.getresponse()
 
@@ -48,6 +50,22 @@ def test_nothing_else_can_be_read(ui, path):
 def test_other_websites_are_refused(ui):
     assert get(ui, "/orb.html", host="evil.example").status == 403
     assert get(ui, "/events", host="evil.example").status == 403
+
+
+@pytest.mark.parametrize("path", ["/show", "/hide", "/events", "/orb.html"])
+@pytest.mark.parametrize("site", ["cross-site", "same-site"])
+def test_a_page_on_another_site_cannot_reach_her(ui, monkeypatch, path, site):
+    calls = []
+    monkeypatch.setattr(ui, "show", lambda: calls.append("show"))
+    monkeypatch.setattr(ui, "hide", lambda: calls.append("hide"))
+    assert get(ui, path, fetch_site=site).status == 403 and calls == []
+
+
+def test_her_own_page_still_works(ui, monkeypatch):
+    calls = []
+    monkeypatch.setattr(ui, "hide", lambda: calls.append(True))
+    assert get(ui, "/orb.html", fetch_site="none").status == 200
+    assert get(ui, "/hide", fetch_site="same-origin").status == 204 and calls == [True]
 
 
 def test_a_second_evie_cannot_start(ui):
@@ -151,6 +169,11 @@ def test_the_launcher_starts_hands_free():
     assert "-m orion --listen" in (Path(ORB_FILE).parent.parent / "Evie.bat").read_text()
 
 
+def test_the_launcher_leaves_no_console_to_close_or_wait_on():
+    launcher = (Path(ORB_FILE).parent.parent / "Evie.bat").read_text()
+    assert "pythonw.exe -m orion.start" in launcher and "pause" not in launcher
+
+
 def test_with_captions_off_only_the_approval_box_shows_text():
     interface = Interface(UIConfig(port=0, open_window=False, captions=False))
     interface.start()
@@ -175,6 +198,23 @@ def test_a_new_start_keeps_a_window_left_by_a_crash(monkeypatch):
     monkeypatch.setattr("orion.ui.subprocess.Popen", opened.append)
     Interface(UIConfig(port=0)).open_window()
     assert opened == []
+
+
+def test_a_window_left_by_a_crash_closes_with_her(monkeypatch):
+    closed = []
+    monkeypatch.setattr("orion.ui.find_window", lambda: 123)
+    monkeypatch.setattr("orion.ui.close_own_window", lambda: closed.append(True))
+    interface = Interface(UIConfig(port=0))
+    interface.open_window()
+    interface.stop()
+    assert closed == [True]
+
+
+def test_a_test_interface_never_closes_the_real_window(ui, monkeypatch):
+    closed = []
+    monkeypatch.setattr("orion.ui.close_own_window", lambda: closed.append(True))
+    ui.stop()
+    assert closed == []
 
 
 def test_she_can_be_called_back_after_a_game_with_no_window(ui, monkeypatch):

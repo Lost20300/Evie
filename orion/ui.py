@@ -16,8 +16,9 @@ from pathlib import Path
 import numpy as np
 
 from .config import PROJECT_ROOT, UIConfig
+from .corner import Corner
 from .web import chrome_path
-from .window import find_window, hide_window, show_window
+from .window import close_own_window, find_window, hide_window, is_in_front, show_window
 
 ORB_FILE = PROJECT_ROOT / "ui" / "orb.html"
 HUD_FILE = PROJECT_ROOT / "ui" / "hud.html"
@@ -55,6 +56,8 @@ class Interface:
         self.last_level = 0.0
         self.server: ThreadingHTTPServer | None = None
         self.window: subprocess.Popen | None = None
+        self.kept_window = False
+        self.corner = Corner(config)
 
     @property
     def port(self) -> int:
@@ -73,6 +76,11 @@ class Interface:
                 if self.headers.get("Host") not in allowed:
                     self.send_error(403)
                     return
+                # A page on another site can still reach this address, but browsers
+                # mark what it sends, so it can't show or hide her.
+                if self.headers.get("Sec-Fetch-Site", "none") not in ("none", "same-origin"):
+                    self.send_error(403)
+                    return
                 path = self.path.split("?")[0]
                 # Only these paths exist, so nothing else in the project can be read.
                 if path in PAGES:
@@ -83,6 +91,10 @@ class Interface:
                     self.send_events()
                 elif path == "/hide":
                     interface.hide()
+                    self.send_response(204)
+                    self.end_headers()
+                elif path == "/show":
+                    interface.show()
                     self.send_response(204)
                     self.end_headers()
                 else:
@@ -131,8 +143,9 @@ class Interface:
     def open_window(self) -> None:
         # After a hard crash her old window is still there, and it reconnects by itself.
         if find_window():
+            self.kept_window = True
             return
-        url = f"http://127.0.0.1:{self.port}/{self.config.style}.html?live=1"
+        url =f"http://127.0.0.1:{self.port}/{self.config.style}.html?live=1"
         browser = chrome_path() or next((path for path in EDGE_PATHS if Path(path).exists()), None)
         if browser is None:
             webbrowser.open(url)
@@ -154,17 +167,28 @@ class Interface:
 
     def hide(self) -> None:
         hide_window()
+        if self.current_state != "idle":
+            self.corner.show()  # she stepped aside in the middle of talking to him
 
     def show(self) -> None:
         self.open_window()  # after a game she comes back with no window
         show_window()
+        self.corner.hide()
+
+    def called(self) -> None:
+        """He can see she heard him from any app. Her big sphere already shows it."""
+        if not is_in_front():
+            self.corner.show()
 
     def stop(self) -> None:
+        self.corner.stop()
         with self.lock:
             for client in self.clients:
                 client.put(None)
         if self.window:
             self.window.terminate()
+        elif self.kept_window:
+            close_own_window()  # she didn't open it, but it mustn't stay over a game
         if self.server:
             self.server.shutdown()
             self.server.server_close()
@@ -194,11 +218,13 @@ class Interface:
                 client.put({"kind": kind, **data})
 
     def state(self, name: str) -> None:
+        self.corner.state = name
         if name != self.current_state:
             self.current_state = name
             self.publish("state", state=name)
 
     def level(self, value: float) -> None:
+        self.corner.level = value
         now = time.monotonic()
         if now - self.last_level >= MIN_LEVEL_SECONDS:
             self.last_level = now

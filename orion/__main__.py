@@ -268,6 +268,8 @@ def listen(agent: Agent, name: str, config: Config, ui) -> None:
 
     def say_with_mic_off(*lines: tuple[str, str]) -> None:
         mic.muted = True
+        ui.state("thinking")  # her voice takes a moment, and the corner sphere leaves when she's idle
+        ui.called()
         with StopListener(mic, transcriber, speaker.stop):
             for text, language in lines:
                 speak(name, text, language, speaker, ui)
@@ -343,6 +345,7 @@ def listen(agent: Agent, name: str, config: Config, ui) -> None:
                 # Speech that isn't for her is dropped here: never shown, never stored.
                 if not transcript.text or not attention.hears(transcript.text, time.monotonic(), seconds):
                     continue
+                ui.called()
                 # The mic is off while she answers, so she can't hear herself.
                 mic.muted = True
                 print(f"You ({transcript.language}, {transcript.seconds:.1f}s): {transcript.text}")

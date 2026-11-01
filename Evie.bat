@@ -1,8 +1,15 @@
 @echo off
-rem Starts Evie hands-free. Double-click this file, or use it for a shortcut.
+rem Starts Evie hands-free, or shows her if she's already running.
+rem Double-click this file, or use it for a shortcut.
+cd /d "%~dp0"
+rem She runs with no console window, because closing that window would close her.
+rem Stop Evie.bat is how to close her.
+if "%~1"=="hidden" goto hidden
+.venv\Scripts\pythonw.exe -m orion.start
+exit /b
+:hidden
 chcp 65001 >nul
 title Evie
-cd /d "%~dp0"
 call scripts\backup.bat
 set tries=0
 set after_game=
@@ -19,8 +26,7 @@ if %tries% lss 10 (
     timeout /t 5 /nobreak >nul
     goto start
 )
-echo Evie keeps crashing. The error is in evie.log.
-pause
+echo %date% %time% Evie keeps crashing, so she was left off.>> evie.log
 exit /b
 :game
 .venv\Scripts\python.exe -m orion.game 2>> evie.log

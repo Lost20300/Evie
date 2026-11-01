@@ -88,6 +88,19 @@ def show_window() -> None:
         ctypes.windll.user32.SetForegroundWindow(handle)
 
 
+def is_in_front() -> bool:
+    user32 = ctypes.windll.user32
+    user32.GetForegroundWindow.restype = wintypes.HWND
+    handle = find_window()
+    return bool(handle) and user32.GetForegroundWindow() == handle
+
+
+def close_own_window() -> None:
+    handle = find_window()
+    if handle:
+        ctypes.windll.user32.PostMessageW(handle, WM_CLOSE, 0, 0)
+
+
 @dataclass(frozen=True)
 class AppWindow:
     handle: int

@@ -59,6 +59,9 @@ class UIConfig(Section):
     height: int = 560
     orb_hue: int = 0
     orb_speed: float = 1.0
+    corner: bool = True
+    corner_position: Literal["top-left", "top-right", "bottom-left", "bottom-right"] = "bottom-right"
+    corner_size: int = 170
 
 
 class WebConfig(Section):

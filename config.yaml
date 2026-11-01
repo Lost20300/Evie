@@ -60,6 +60,9 @@ ui:
   height: 560
   orb_hue: 0             # shifts the orb's colours: try 120 for green, 200 for orange-pink
   orb_speed: 1.0         # below 1 is calmer, above 1 is livelier
+  corner: true           # true = a small sphere appears over any app when you say her name
+  corner_position: bottom-right  # top-left, top-right, bottom-left or bottom-right
+  corner_size: 170       # in pixels
 
 memory:
   enabled: true          # false = she forgets everything when you close her
