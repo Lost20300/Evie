@@ -3,6 +3,7 @@ rem Starts Evie hands-free. Double-click this file, or use it for a shortcut.
 chcp 65001 >nul
 title Evie
 cd /d "%~dp0"
+call scripts\backup.bat
 set tries=0
 set after_game=
 :start
