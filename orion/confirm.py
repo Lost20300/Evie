@@ -10,7 +10,17 @@ from .wake import normalize
 
 KEYBOARD_YES = {"y", "yes", "o", "oui"}
 HIGH_RISK_YES = {"yes", "oui"}
-VOICE_YES = {"oui", "ouais", "yes", "yeah", "confirme", "confirm", "vas-y", "go ahead"}
+VOICE_YES = {
+    "oui", "ouais", "yes", "yeah", "yep", "yup", "sure", "confirme", "confirm", "vas-y", "go ahead", "do it",
+    "d'accord", "bien sur",
+}
+# People rarely stop at "yes", but anything else in the reply, like "but", means it wasn't one.
+POLITE_WORDS = {
+    "please", "thanks", "thank", "you", "merci", "s'il", "te", "plait", "it", "close", "ferme", "fermer", "do", "go",
+    "ahead", "vas-y", "le", "la", "ca", "ferme-le", "ferme-la",
+}
+# Too easily said in passing for a command, but closing an app is only clicking X.
+EASY_YES = {"ok", "okay"}
 VOICE_TIMEOUT_SECONDS = 15
 # Past this she can't say it all, and agreeing to the first half of a command proves nothing.
 MAX_READ_OUT_CHARS = 200
@@ -41,10 +51,13 @@ KEYBOARD_ONLY = {
 }
 
 
-def is_yes(text: str) -> bool:
+def is_yes(text: str, easy: bool = False) -> bool:
     """The whole reply must be a yes, so "oui mais non" or a long sentence isn't one."""
     words = re.findall(r"[\w'-]+", normalize(text))
-    return " ".join(words) in VOICE_YES
+    accepted = VOICE_YES | EASY_YES if easy else VOICE_YES
+    if " ".join(words) in accepted:
+        return True
+    return bool(words) and words[0] in accepted and all(word in POLITE_WORDS for word in words[1:])
 
 
 def show(action: Confirmation) -> None:
@@ -107,6 +120,6 @@ class VoiceConfirmer:
             self.say({language: text.format(action.description) for language, text in ASK_READ_OUT.items()})
         audio = self.listen(VOICE_TIMEOUT_SECONDS)
         answer = "" if audio is None else self.transcriber.transcribe(audio).text
-        approved = is_yes(answer)
+        approved = is_yes(answer, easy=action.closing)
         print(f"Heard {answer!r}: {'approved' if approved else 'not approved'}.", flush=True)
         return approved

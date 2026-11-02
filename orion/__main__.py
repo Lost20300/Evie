@@ -49,7 +49,7 @@ def build_agent() -> tuple[Agent, str]:
         language_notes(config),
         lambda: build_system_prompt(config, memory),
         Browser(config.system.websites, config.web),
-        controls=Controls(tools.approve, config.system.app_aliases),
+        controls=Controls(tools.approve, config.system.app_aliases, config.system.confirm_before_closing),
         main_language=config.assistant.main_language,
         music=Music(config.music),
     )

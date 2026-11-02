@@ -93,6 +93,7 @@ class SystemConfig(Section):
     command_timeout_seconds: int = 60
     max_output_chars: int = 4000
     confirm_before_opening: bool = False
+    confirm_before_closing: bool = False
     app_aliases: dict[str, str] = {}
     games: list[str] = []
     not_games: list[str] = []

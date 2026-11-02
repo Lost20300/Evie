@@ -160,14 +160,30 @@ def app_windows() -> list[AppWindow]:
     return found
 
 
+def plain_name(text: str) -> str:
+    """Apple Music's title has an invisible non-breaking space, so "Apple Music" didn't match it."""
+    return " ".join(normalize(text).split())
+
+
 def find_windows(name: str) -> list[AppWindow]:
-    """By program first: Spotify's title is the song playing, not "Spotify"."""
-    wanted = normalize(name)
+    """By program first: Spotify's title is the song playing, not "Spotify".
+
+    Programs have no spaces, so Apple Music is the program applemusic.
+    """
+    wanted = plain_name(name)
     windows = app_windows()
     return (
-        [window for window in windows if wanted in window.program]
-        or [window for window in windows if wanted in normalize(window.title)]
+        [window for window in windows if wanted.replace(" ", "") in window.program]
+        or [window for window in windows if wanted in plain_name(window.title)]
     )
+
+
+def active_window() -> AppWindow | None:
+    """The app he's using, for "close this". Never her own window or the desktop."""
+    user32 = ctypes.windll.user32
+    user32.GetForegroundWindow.restype = wintypes.HWND
+    handle = user32.GetForegroundWindow()
+    return next((window for window in app_windows() if window.handle == handle), None)
 
 
 def close_window(window: AppWindow) -> None:

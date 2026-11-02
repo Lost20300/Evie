@@ -81,7 +81,11 @@ system:
   command_timeout_seconds: 60
   max_output_chars: 4000
   confirm_before_opening: false  # false = she just opens it; true = she asks first
+  confirm_before_closing: false  # false = she closes an app you name; true = she asks first ("close this" always asks)
   app_aliases:           # what you say: the name in the Start menu
+    micromusic: Apple Music  # how she has misheard it
+    micro music: Apple Music
+    apple musique: Apple Music
     calculator: Calculatrice
     notepad: Bloc-notes
     calendar: Calendrier

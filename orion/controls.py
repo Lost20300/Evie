@@ -11,13 +11,15 @@ from typing import Callable
 from .timers import spoken_number
 from .tools import Confirmation
 from .wake import REQUEST_END, REQUEST_START, normalize
-from .window import close_window, find_windows, is_open
+from .window import AppWindow, active_window, close_window, find_windows, is_open
 
 VOLUME_STEP = 10
 # Long enough for an app to close, short enough not to feel like a wait.
 CLOSE_WAIT_SECONDS = 1.0
 NAMED_LEVELS = {"fond": 100, "max": 100, "maximum": 100, "moitie": 50, "half": 50, "zero": 0}
-NEVER_CLOSES = {"toi", "toi meme", "yourself", "evie", "tout", "everything"}
+NEVER_CLOSES = {
+    "toi", "toi meme", "yourself", "evie", "tout", "everything", "computer", "pc", "ordinateur", "ordi", "laptop", "windows",
+}
 
 # Windows' audio API is COM: objects reached through tables of numbered functions.
 DEVICE_ENUMERATOR = "bcde0395-e52f-467c-8e3d-c4579291692e"
@@ -77,12 +79,25 @@ LOCK = _command(
     r"verrouille(?:\s+(?:l['’]ordi(?:nateur)?|le\s+pc|mon\s+pc|mon\s+ordi(?:nateur)?|l['’][ée]cran|(?:la|ma)\s+session))?|"
     r"lock(?:\s+(?:the\s+|my\s+)?(?:computer|pc|laptop|screen|session))?"
 )
-CLOSE = re.compile(
-    REQUEST_START + r"(?:ferme|quitte|close|quit|exit)\s+"
+_CLOSING = (
+    r"(?:fermer?|quitter?|close|quit|exit|kill|shut\s+down)[\s-]+"
     r"(?:l['’]appli(?:cation)?\s+|le\s+logiciel\s+|le\s+jeu\s+|the\s+(?:app|game)\s+|"
-    r"the\s+|my\s+|mon\s+|ma\s+|la\s+|le\s+|les\s+|l['’]\s*)?(?P<name>.+?)" + REQUEST_END,
-    re.IGNORECASE,
+    r"the\s+|my\s+|mon\s+|ma\s+|la\s+|le\s+|les\s+|l['’]\s*)?(?P<name>.+?)"
+    r"(?:\s+(?:app|application|appli|window|fen[êe]tre|for\s+me|pour\s+moi))?" + REQUEST_END
 )
+CLOSE = re.compile(REQUEST_START + _CLOSING, re.IGNORECASE)
+# The end of a longer sentence, like "It's open, just close it".
+CLOSE_LATER = re.compile(
+    r"(?:[,.;!?]\s+|\b(?:can\s+you|could\s+you|peux-tu|tu\s+peux|just|juste)\s+)" + _CLOSING, re.IGNORECASE
+)
+SEVERAL_APPS = re.compile(r"\s*,\s*|\s+(?:and|et)\s+", re.IGNORECASE)
+# What he's looking at, and the app they were just talking about.
+ACTIVE_APP = {
+    "this", "this one", "this app", "this window", "this program", "that window", "that app", "window", "app",
+    "application", "appli", "fenetre", "cette", "cet", "ce", "cette fenetre", "cette application", "cette appli",
+    "ce programme", "ce logiciel", "l'application", "l'appli",
+}
+LAST_APP = {"it", "that", "them", "that one", "ca", "le", "la", "les", "celle-la", "celui-la"}
 
 VOLUME_REPLY = {"en": "Volume at {}.", "fr": "Volume à {}."}
 MUTED = {"en": "Muted.", "fr": "Son coupé."}
@@ -94,6 +109,7 @@ MEDIA_REPLIES = {
 }
 LOCKED = {"en": "Locked.", "fr": "Verrouillé."}
 NOT_OPEN = {"en": "I don't see {} open.", "fr": "Je ne vois pas {} d'ouvert."}
+NOTHING_TO_CLOSE = {"en": "I don't see what to close.", "fr": "Je ne vois pas quoi fermer."}
 CLOSED = {"en": "{} is closed.", "fr": "{} est fermé."}
 STILL_OPEN = {
     "en": "{} is still open. It may be waiting for you to save something.",
@@ -156,10 +172,17 @@ def lock_computer() -> None:
 
 
 class Controls:
-    def __init__(self, approve: Callable[[Confirmation], bool], aliases: dict[str, str] | None = None):
+    def __init__(
+        self,
+        approve: Callable[[Confirmation], bool],
+        aliases: dict[str, str] | None = None,
+        ask_before_closing: bool = False,
+    ):
         self.approve = approve
         self.aliases = {normalize(said): name for said, name in (aliases or {}).items()}
+        self.ask_before_closing = ask_before_closing
         self.held = None  # set in voice mode, where she pauses the music to listen
+        self.last_app: str | None = None  # so "close it" means what they were just talking about
 
     def handle(self, text: str, language: str) -> str | None:
         """Acts if this is a control request, and returns what she says. An empty reply means refused."""
@@ -192,9 +215,10 @@ class Controls:
         if LOCK.match(text):
             lock_computer()
             return LOCKED[language]
-        closing = CLOSE.match(text)
+        closing = CLOSE.match(text) or CLOSE_LATER.search(text)
         if closing and normalize(closing["name"]).replace("-", " ") not in NEVER_CLOSES:
-            return self._close(closing["name"], language)
+            pointing = normalize(closing["name"]) in LAST_APP | ACTIVE_APP
+            return self._close(closing["name"], language, closing.re is CLOSE or pointing)
         return None
 
     @staticmethod
@@ -210,12 +234,39 @@ class Controls:
         set_mute(False)
         return VOLUME_REPLY[language].format(get_volume())
 
-    def _close(self, said: str, language: str) -> str:
-        name = self.aliases.get(normalize(said), said)
+    def _find(self, said: str) -> tuple[str, list[AppWindow]]:
+        """The name to say and the windows it means."""
+        plain = normalize(said)
+        if plain in LAST_APP and self.last_app:
+            said, plain = self.last_app, normalize(self.last_app)
+        if plain in LAST_APP or plain in ACTIVE_APP:
+            window = active_window()
+            # "Report - Word" is Word.
+            return (window.title.rsplit(" - ", 1)[-1], [window]) if window else (said, [])
+        name = self.aliases.get(plain, said)
         windows = find_windows(name)
+        if windows:
+            return name, windows
+        # The whole phrase first, so "Command and Conquer" stays one game.
+        names = [self.aliases.get(normalize(part), part) for part in SEVERAL_APPS.split(said) if part]
+        found = {part: find_windows(part) for part in names} if len(names) > 1 else {}
+        open_apps = [part for part, windows in found.items() if windows]
+        return (" and ".join(open_apps), [w for part in open_apps for w in found[part]]) if open_apps else (name, [])
+
+    def _close(self, said: str, language: str, clearly_asked: bool = True) -> str | None:
+        plain = normalize(said)
+        # "Close this" is her reading the screen, not him naming an app, so that one she checks.
+        guessing = plain in ACTIVE_APP or (plain in LAST_APP and not self.last_app)
+        name, windows = self._find(said)
+        if normalize(name) in LAST_APP | ACTIVE_APP and not windows:
+            return NOTHING_TO_CLOSE[language]
+        # Even if it isn't found: he may reply "it's open, just close it".
+        self.last_app = name
         if not windows:
-            return NOT_OPEN[language].format(name)
-        if not self.approve(Confirmation(f"Close {name}", spoken=name, closing=True)):
+            # At the end of a longer sentence it may not be about an app at all.
+            return NOT_OPEN[language].format(name) if clearly_asked else None
+        ask_first = self.ask_before_closing or guessing or not clearly_asked
+        if ask_first and not self.approve(Confirmation(f"Close {name}", spoken=name, closing=True)):
             return ""
         for window in windows:
             close_window(window)

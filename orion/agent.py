@@ -34,6 +34,9 @@ CLAIM = re.compile(
     re.IGNORECASE,
 )
 CLAIM_CHECK_CHARS = 60
+TOOL_MARKUP = "<tool_call"
+MARKUP_CHECK_CHARS = 16
+DONE_REPLIES = {"en": "Done.", "fr": "C'est fait."}
 NOTHING_RAN_PROMPT = (
     "No tool has run, so nothing has happened yet. Call the right tool now. "
     "If no tool can do this, say plainly that you didn't do it."
@@ -156,6 +159,8 @@ class Agent:
             schemas = [] if opened else self.tools.schemas()
             if round_number == 0 and not opened and not memory_acted:
                 reply = self._chat_checking_claims(schemas, on_text)
+            elif opened:
+                reply = self._chat_without_markup(on_text)
             else:
                 reply = self.llm.chat(self.messages, schemas, on_text)
             self.messages.append(self._assistant_message(reply))
@@ -207,6 +212,32 @@ class Agent:
             if on_text:
                 on_text(retry.text)
         return retry
+
+    def _chat_without_markup(self, on_text: OnText | None) -> LLMReply:
+        """Offered no tools, the model sometimes writes a tool call as text. He must never hear that."""
+        held: list[str] = []
+        passing = False
+
+        def feed(chunk: str) -> None:
+            nonlocal passing
+            if passing:
+                if on_text:
+                    on_text(chunk)
+                return
+            held.append(chunk)
+            text = "".join(held)
+            if len(text) >= MARKUP_CHECK_CHARS and TOOL_MARKUP not in text:
+                passing = True
+                if on_text:
+                    on_text(text)
+
+        reply = self.llm.chat(self.messages, [], feed)
+        if TOOL_MARKUP in reply.text:
+            reply.text = (NOTHING_DONE_REPLIES if self.outside else DONE_REPLIES)[self.language]
+            held = [reply.text]
+        if held and not passing and on_text:
+            on_text("".join(held))
+        return reply
 
     def _screen_command(self, text: str) -> str | None:
         """"Cache-toi" and "reviens" need no model, so they always work and work at once."""
@@ -295,6 +326,8 @@ class Agent:
         if result.startswith("Error") or self.tools.refused:
             return False
         opened.append(result)
+        if self.controls:
+            self.controls.last_app = name  # "close it" can mean what she just opened
         if on_tool:
             on_tool("open_app", {"name": name})
         return True
@@ -363,7 +396,7 @@ class Agent:
         reply = self.llm.chat(self.messages + [{"role": "user", "content": FINAL_ANSWER_PROMPT}], [])
         # Some models still try to call a tool, as raw markup in the text. Not
         # streamed, so that markup can never reach Jean (or, later, the voice).
-        text = GAVE_UP_MESSAGE if "<tool_call" in reply.text else reply.text
+        text = GAVE_UP_MESSAGE if TOOL_MARKUP in reply.text else reply.text
         if on_text:
             on_text(text)
         self.messages.append({"role": "assistant", "content": text})

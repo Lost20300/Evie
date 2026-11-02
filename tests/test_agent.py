@@ -143,6 +143,49 @@ def test_going_to_sleep_needs_no_model():
     assert llm.offered_tools == []
 
 
+class StreamingLLM(FakeLLM):
+    def chat(self, messages, tools, on_text=None):
+        reply = super().chat(messages, tools)
+        for start in range(0, len(reply.text), 5):
+            if on_text:
+                on_text(reply.text[start:start + 5])
+        return reply
+
+
+RAW_CALL = "<tool_call>\n<function=open_app>\n<parameter=app_name>\nApple Music\n</parameter>\n</function>\n</tool_call>"
+
+
+def test_a_raw_tool_call_never_reaches_his_ears():
+    opened, heard = [], []
+    agent = Agent(StreamingLLM([LLMReply(text=RAW_CALL)]), app_registry(opened), "system")
+    assert agent.ask("open Apple Music", heard.append) == "Done."
+    assert "".join(heard) == "Done." and opened == ["Apple Music"]
+    assert "tool_call" not in agent.messages[-1]["content"]
+
+
+def test_a_raw_tool_call_gets_a_french_reply_too():
+    agent = Agent(StreamingLLM([LLMReply(text=RAW_CALL)]), app_registry([]), "system")
+    assert agent.ask("ouvre Discord pour moi") == "C'est fait."
+
+
+def test_a_normal_confirmation_still_streams():
+    heard = []
+    text = "Apple Music is open, enjoy your music."
+    Agent(StreamingLLM([LLMReply(text=text)]), app_registry([]), "system").ask("open Apple Music", heard.append)
+    assert "".join(heard) == text and len(heard) > 1
+
+
+def test_a_short_confirmation_still_arrives():
+    heard = []
+    Agent(StreamingLLM([LLMReply(text="Opened.")]), app_registry([]), "system").ask("open Apple Music", heard.append)
+    assert "".join(heard) == "Opened."
+
+
+def test_the_way_she_mishears_apple_music_still_opens_it():
+    aliases = load_config().system.app_aliases
+    assert aliases["micromusic"] == aliases["micro music"] == "Apple Music"
+
+
 def game_registry(opened):
     def open_app(args):
         name = args.name.lower()
