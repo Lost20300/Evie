@@ -23,12 +23,13 @@ CHROME_PATHS = [
 SEARCH_URL = "https://www.google.com/search?q="
 
 _START = (
-    r"^\s*(?:(?:hey|ok|okay|salut|dis)\s+)?(?:evie\s*[,:]?\s*)?"
-    r"(?:(?:please|s['’]il te pla[iî]t|peux-tu|tu peux|can you|could you)\s*,?\s*)?"
+    r"^\s*(?:(?:hey|ok|okay|salut|dis)\s*,?\s+)?(?:evie\s*[,:]?\s*)?"
+    r"(?:(?:please|s['’]il te pla[iî]t|peux-tu|tu peux|can you|could you|just|juste)\s*,?\s*)?"
 )
 _WEB_WORDS = r"(?:sur google|on google|sur internet|sur le web|en ligne|online|on the web|on the internet)"
 SEARCH = re.compile(
-    _START + r"(?:cherche|chercher|recherche|rechercher|search(?: for)?|look up|google)\b\s*"
+    _START + r"(?:(?:on|in|sur|dans)\s+(?:chrome|google)\s*,?\s*)?"
+    r"(?:cherche|chercher|recherche|rechercher|search(?: for| up)?|look up|google)\b\s*"
     rf"(?:{_WEB_WORDS}\s*)?(.+?)\s*(?:{_WEB_WORDS})?\s*[.!?]*$",
     re.IGNORECASE,
 )

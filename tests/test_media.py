@@ -166,6 +166,35 @@ def test_with_nothing_held_the_key_works_as_before(controls):
     assert controls.pressed == ["media_play_pause"]
 
 
+def test_pause_never_starts_music_that_was_already_stopped():
+    """The key is a toggle, so pressing it with nothing playing would start something."""
+    apps = FakeApps(playing=False)
+    hold = MusicHold(True, 1.0)
+    hold._ask = apps
+    pressed = []
+    control = Controls(lambda action: True)
+    control.held = hold
+    original = controls_module.press_media_key
+    controls_module.press_media_key = pressed.append
+    try:
+        hold.hold()
+        assert control.handle("Evie, pause.", "en")
+    finally:
+        controls_module.press_media_key = original
+    assert pressed == []
+
+
+def test_with_the_pausing_turned_off_the_key_works_as_before(monkeypatch, apps):
+    pressed = []
+    monkeypatch.setattr(controls_module, "press_media_key", pressed.append)
+    hold = MusicHold(False, 1.0)
+    hold._ask = apps
+    control = Controls(lambda action: True)
+    control.held = hold
+    assert control.handle("Evie, pause.", "en")
+    assert pressed == ["media_play_pause"]
+
+
 def test_next_song_still_works_while_it_is_held(controls, held, apps):
     held.hold()
     assert controls.handle("Evie, next song.", "en")

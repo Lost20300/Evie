@@ -38,11 +38,13 @@ HIGH_RISK = re.compile(
 
 
 OPEN_REQUEST = re.compile(
-    r"^\s*(?:(?:hey|ok|okay|salut|dis)\s+)?(?:evie\s*[,:]?\s*)?"
-    r"(?:(?:please|s['’]il te pla[iî]t|peux-tu|tu peux|can you|could you)\s*,?\s*)?"
-    r"(?:ouvre|ouvrir|lance|lancer|d[ée]marre|d[ée]marrer|joue [àa]|jouer [àa]|open|launch|start|run|play)"
+    r"^\s*(?:(?:hey|ok|okay|salut|dis)\s*,?\s+)?(?:evie\s*[,:]?\s*)?"
+    r"(?:(?:please|s['’]il te pla[iî]t|peux-tu|tu peux|can you|could you|just|juste)\s*,?\s*)?"
+    r"(?:ouvre|ouvrir|rouvre|r[ée]ouvre|lance|lancer|relance|d[ée]marre|d[ée]marrer|joue [àa]|jouer [àa]|"
+    r"open|reopen|launch|start|run|play)"
     r"(?:\s*-?\s*moi)?\s+"
-    r"(?:l['’]appli(?:cation)?\s+|the app\s+|the\s+|my\s+|mon\s+|ma\s+|la\s+|le\s+|l['’]\s*)?"
+    r"(?:l['’]appli(?:cation)?\s+|the app(?:lication)?\s+|the\s+|my\s+|this\s+|that\s+|mon\s+|ma\s+|la\s+|le\s+|"
+    r"ce\s+|cette\s+|l['’]\s*)?"
     r"(.+?)\s*(?:pour moi|for me|s['’]il te pla[iî]t|please)?\s*[.!?]*$",
     re.IGNORECASE,
 )

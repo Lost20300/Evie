@@ -10,7 +10,8 @@ from orion.agent import (
 from orion.config import language_notes, load_config
 from orion.llm import LLMReply, ToolCall
 from orion.tools import Confirmation, Tool, ToolError, ToolRegistry
-from orion.tools.system import GAME_NOTE
+from orion.tools.system import GAME_NOTE, parse_open
+from orion.web import parse_search
 
 
 class EchoArgs(BaseModel):
@@ -94,6 +95,9 @@ class FakeScreen:
     "No, thank you, just shut down",
     "Don't lock the screen, you just go to sleep.",
     "No Evie you can leave I don't need you",
+    "Okay, you can live now",
+    "I don't need your help anymore. Thank you.",
+    "Don't worry Evie, you can go to sleep",
     "Evie, go to sleep.",
     "Evie, good night.",
     "Evie, you can go.",
@@ -129,6 +133,37 @@ def test_other_sentences_dont_send_her_to_sleep(said):
     screen = FakeScreen()
     Agent(FakeLLM([LLMReply(text="Sure.")]), registry(), "system", screen=screen).ask(said)
     assert "sleep" not in screen.calls
+
+
+@pytest.mark.parametrize("said, name", [
+    ("Ok, reopen Google Chrome", "Google Chrome"),
+    ("Just open the application Discord", "Discord"),
+    ("Just open Spotify", "Spotify"),
+    ("Okay, can you open this chord?", "chord"),
+    ("rouvre Chrome", "Chrome"),
+    ("réouvre Chrome", "Chrome"),
+])
+def test_the_ways_he_really_opens_apps(said, name):
+    assert parse_open(said).rstrip("?") == name
+
+
+@pytest.mark.parametrize("said, wanted", [
+    ("On Chrome, search up YouTube", "YouTube"),
+    ("Evie, search up the weather in Paris", "the weather in Paris"),
+    ("Ok, search for cats", "cats"),
+    ("Sur Chrome, cherche des recettes", "des recettes"),
+])
+def test_the_ways_he_really_searches(said, wanted):
+    assert parse_search(said) == wanted
+
+
+def test_a_clear_reply_when_he_never_refused_anything():
+    assert "didn't get a yes" in REFUSED_REPLIES["en"] and "pas eu de oui" in REFUSED_REPLIES["fr"]
+
+
+def test_his_mishearings_of_discord_still_open_it():
+    aliases = load_config().system.app_aliases
+    assert all(aliases[said] == "Discord" for said in ("chord", "cord", "disc port"))
 
 
 def test_she_answers_going_to_sleep_in_his_language():

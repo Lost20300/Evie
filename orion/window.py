@@ -38,11 +38,12 @@ SHOW = re.compile(
 )
 # It has to end the sentence, so "shut down Chrome" isn't her going to sleep.
 SLEEP = re.compile(
-    r"(?:\bgo\s+(?:back\s+)?to\s+(?:sleep|bed)|\bgo\s+away|\byou\s+can\s+(?:go|leave)|\bgood\s?night|"
-    r"\bshut\s+(?:yourself\s+)?down|\bturn\s+(?:yourself\s+)?off|\bi\s+don['’]?t\s+need\s+you|"
+    r"(?:\bgo\s+(?:back\s+)?to\s+(?:sleep|bed)|\bgo\s+away|\byou\s+can\s+(?:go|leave|live)|\bgood\s?night|"
+    r"\bshut\s+(?:yourself\s+)?down|\bturn\s+(?:yourself\s+)?off|\bi\s+don['’]?t\s+need\s+(?:you|your\s+help)|"
     r"\b(?:va|aller)\s+(?:te\s+)?(?:dormir|coucher|reposer)|\bendors[- ]toi|\bbonne\s+nuit|"
     r"\btu\s+peux\s+(?:partir|y\s+aller|t['’]en\s+aller|dormir)|"
-    r"\b[ée]teins[- ]toi|\bferme[- ]toi|\bje\s+n['’]ai\s+(?:pas\s+)?besoin\s+de\s+toi)" + REQUEST_END,
+    r"\b[ée]teins[- ]toi|\bferme[- ]toi|\bje\s+n['’]ai\s+(?:pas\s+|plus\s+)?besoin\s+de\s+toi)"
+    r"(?:\s+(?:now|anymore|any\s+more|maintenant))?" + REQUEST_END,
     re.IGNORECASE,
 )
 ASKING = re.compile(

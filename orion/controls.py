@@ -204,11 +204,8 @@ class Controls:
             (PLAY_PAUSE, "media_play_pause"), (NEXT_TRACK, "media_next"), (PREVIOUS_TRACK, "media_previous"),
         ):
             if pattern.match(text):
-                if key == "media_play_pause" and self.held and self.held.holding:
-                    # She already paused it to hear him, and this key is a toggle:
-                    # pressing it now would start the music he just asked her to stop.
-                    if not WANTS_PLAYING.search(text):
-                        self.held.forget()
+                if key == "media_play_pause" and self.held and self.held.enabled:
+                    self._play_or_pause(text)
                 else:
                     press_media_key(key)
                 return MEDIA_REPLIES[key][language]
@@ -220,6 +217,15 @@ class Controls:
             pointing = normalize(closing["name"]) in LAST_APP | ACTIVE_APP
             return self._close(closing["name"], language, closing.re is CLOSE or pointing)
         return None
+
+    def _play_or_pause(self, text: str) -> None:
+        """She paused any music before this ran, so she knows if it was playing. The key is a toggle:
+        pressed blindly, "pause" would start music that was already stopped."""
+        wants_playing = WANTS_PLAYING.search(text)
+        if self.held.holding and not wants_playing:
+            self.held.forget()
+        elif wants_playing and not self.held.holding:
+            press_media_key("media_play_pause")
 
     @staticmethod
     def _level(said: str) -> int | None:

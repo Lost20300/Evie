@@ -14,7 +14,7 @@ REQUEST_START = (
     r"^\s*(?:(?:hey|ok|okay|salut|dis|yo)\s*,?\s+)?(?:evie\s*[,:.!]?\s*)?"
     r"(?:(?:please|s['’]il te pla[iî]t|est-ce que tu peux|peux-tu|tu peux|can you|could you|would you)\s*,?\s*)?"
 )
-REQUEST_END = r"(?:\s*,?\s*(?:please|s['’]il te pla[iî]t|merci|thanks|thank you|evie))*\s*[.!?]*\s*$"
+REQUEST_END = r"(?:[\s,.!]*(?:please|s['’]il te pla[iî]t|merci|thanks|thank you|evie))*\s*[.!?]*\s*$"
 
 HEARD_NAMES_FILE = PROJECT_ROOT / "heard_names.txt"
 # A call of her name fits in this, silence around it included.

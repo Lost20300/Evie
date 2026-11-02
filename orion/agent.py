@@ -17,9 +17,10 @@ OnTool = Callable[[str, dict[str, Any]], None]
 CHARS_PER_TOKEN = 3
 
 FINAL_ANSWER_PROMPT = "Stop using tools now. Answer my question with what you have found so far."
+# Said after a no or after silence, so it can't sound as if he refused something he never heard.
 REFUSED_REPLIES = {
-    "en": "No problem, I didn't do it, so nothing changed.",
-    "fr": "Pas de souci, je ne l'ai pas fait, donc rien n'a changé.",
+    "en": "I didn't get a yes, so I left everything as it was.",
+    "fr": "Je n'ai pas eu de oui, donc je n'ai rien changé.",
 }
 # She says these, in the first words of a reply, without having done anything.
 CLAIM = re.compile(
