@@ -1,5 +1,7 @@
 # Evie
 
+**English** | [Français](README.fr.md)
+
 Evie is a voice assistant for Windows, in the spirit of JARVIS. You say her name, ask for something in English or French, and she answers out loud. Speech recognition, the language model and her voice all run on my own PC, with no cloud AI and no API keys.
 
 ![Evie's animated sphere in its four states: idle, listening, thinking and speaking](docs/evie-states.jpg)
